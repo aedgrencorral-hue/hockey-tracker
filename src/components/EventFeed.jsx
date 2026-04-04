@@ -36,30 +36,30 @@ export default function EventFeed({ events, matchUrl, onDelete }) {
   return (
     <div className="flex flex-col gap-2 overflow-y-auto max-h-64 pb-2">
       {events.length === 0 && (
-        <p className="text-slate-500 text-sm text-center py-6">Inga händelser ännu</p>
+        <p className="text-gray-400 text-sm text-center py-6">Inga händelser ännu</p>
       )}
       {events.map(event => (
         <div
           key={event.id}
-          className="relative overflow-hidden rounded-xl bg-slate-800"
+          className="relative overflow-hidden rounded-xl bg-gray-50 border border-gray-200"
           onTouchStart={e => handleTouchStart(event.id, e)}
           onTouchEnd={e => handleTouchEnd(event.id, e)}
         >
           <div className={`flex items-center gap-3 px-3 py-2.5 transition-transform ${swipedId === event.id ? '-translate-x-20' : ''}`}>
             <div className="flex-1 min-w-0">
-              <span className={`font-bold text-sm ${event.event_type === 'goal' ? 'text-yellow-400' : 'text-white'}`}>
+              <span className={`font-bold text-sm ${event.event_type === 'goal' ? 'text-yellow-600' : 'text-gray-900'}`}>
                 {EVENT_LABELS[event.event_type] || event.event_type}
               </span>
-              {event.note && <span className="text-slate-400 text-xs ml-1">— {event.note}</span>}
+              {event.note && <span className="text-gray-500 text-xs ml-1">— {event.note}</span>}
             </div>
             <div className="flex items-center gap-2 shrink-0">
-              <span className="text-slate-400 text-xs">P{event.period} {event.game_time}</span>
+              <span className="text-gray-500 text-xs">P{event.period} {event.game_time}</span>
               {matchUrl && (
                 <a
                   href={buildVideoLink(matchUrl, event.video_timestamp)}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-sky-400 text-xs font-semibold bg-sky-900/40 px-2 py-1 rounded-lg"
+                  className="text-blue-600 text-xs font-semibold bg-blue-50 px-2 py-1 rounded-lg"
                   onClick={e => e.stopPropagation()}
                 >
                   ▶
@@ -71,7 +71,7 @@ export default function EventFeed({ events, matchUrl, onDelete }) {
             <div className="absolute right-0 top-0 bottom-0 flex">
               <button
                 onClick={() => setSwipedId(null)}
-                className="bg-slate-700 text-white text-xs px-3"
+                className="bg-gray-200 text-gray-800 text-xs px-3"
               >Avbryt</button>
               <button
                 onClick={() => { onDelete(event.id); setSwipedId(null); }}

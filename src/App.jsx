@@ -20,7 +20,7 @@ export default function App() {
 
   if (loading || profileLoading) {
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center">
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-4xl">🏒</div>
       </div>
     );
@@ -33,7 +33,7 @@ export default function App() {
   // Show profile setup after first login if no profile and not dismissed
   if (!profile && !profileDismissed) {
     return (
-      <div className="dark max-w-md mx-auto">
+      <div className="max-w-md mx-auto">
         <ProfileSetup
           onSave={async (data) => { await saveProfile(data); }}
           onSkip={() => setProfileDismissed(true)}
@@ -58,7 +58,7 @@ export default function App() {
   }
 
   return (
-    <div className="dark max-w-md mx-auto">
+    <div className="max-w-md mx-auto">
       {screen === 'list' && (
         <SessionList
           sessions={sessions}
