@@ -4,26 +4,42 @@ import LiveTracker from './components/LiveTracker';
 import Summary from './components/Summary';
 import SessionList from './components/SessionList';
 import Auth from './components/Auth';
+import ProfileSetup from './components/ProfileSetup';
 import { useSessions } from './hooks/useSession';
 import { useAuth } from './hooks/useAuth';
+import { useProfile } from './hooks/useProfile';
 
 export default function App() {
   const { user, loading, signIn, signUp, signOut } = useAuth();
   const { sessions, saveSession, deleteSession, loadingCloud } = useSessions(user?.id);
+  const { profile, loading: profileLoading, saveProfile } = useProfile(user?.id);
   const [screen, setScreen] = useState('list');
   const [activeSession, setActiveSession] = useState(null);
   const [summarySession, setSummarySession] = useState(null);
+  const [profileDismissed, setProfileDismissed] = useState(false);
 
-  if (loading) {
+  if (loading || profileLoading) {
     return (
       <div className="min-h-screen bg-slate-950 flex items-center justify-center">
-        <div className="text-slate-400 text-lg">🏒</div>
+        <div className="text-4xl">🏒</div>
       </div>
     );
   }
 
   if (!user) {
     return <Auth onSignIn={signIn} onSignUp={signUp} />;
+  }
+
+  // Show profile setup after first login if no profile and not dismissed
+  if (!profile && !profileDismissed) {
+    return (
+      <div className="dark max-w-md mx-auto">
+        <ProfileSetup
+          onSave={async (data) => { await saveProfile(data); }}
+          onSkip={() => setProfileDismissed(true)}
+        />
+      </div>
+    );
   }
 
   function handleStartMatch(matchData) {
@@ -48,14 +64,20 @@ export default function App() {
           sessions={sessions}
           loadingCloud={loadingCloud}
           user={user}
+          profile={profile}
           onSelect={handleSelectSession}
           onDelete={deleteSession}
           onNewMatch={() => setScreen('setup')}
           onSignOut={signOut}
+          onEditProfile={() => setProfileDismissed(false)}
         />
       )}
       {screen === 'setup' && (
-        <MatchSetup onStart={handleStartMatch} onBack={() => setScreen('list')} />
+        <MatchSetup
+          onStart={handleStartMatch}
+          onBack={() => setScreen('list')}
+          profile={profile}
+        />
       )}
       {screen === 'live' && activeSession && (
         <LiveTracker

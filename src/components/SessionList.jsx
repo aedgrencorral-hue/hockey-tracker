@@ -1,16 +1,26 @@
-export default function SessionList({ sessions, loadingCloud, user, onSelect, onDelete, onNewMatch, onSignOut }) {
+export default function SessionList({ sessions, loadingCloud, profile, onSelect, onDelete, onNewMatch, onSignOut, onEditProfile }) {
   return (
     <div className="min-h-screen bg-slate-950">
       <div className="bg-slate-900 border-b border-slate-800 px-4 pt-safe pb-4 sticky top-0 z-10">
         <div className="flex items-center justify-between">
           <h1 className="text-white font-black text-xl">Mina matcher</h1>
-          <div className="flex items-center gap-3">
-            <span className="text-slate-500 text-xs">{user?.email}</span>
+          <div className="flex items-center gap-2">
+            <button onClick={onEditProfile} className="text-slate-400 text-xs font-semibold bg-slate-800 px-3 py-1.5 rounded-lg">
+              Min profil
+            </button>
             <button onClick={onSignOut} className="text-slate-400 text-xs font-semibold bg-slate-800 px-3 py-1.5 rounded-lg">
               Logga ut
             </button>
           </div>
         </div>
+        {profile && (
+          <p className="text-slate-500 text-xs mt-1">{profile.position} · {profile.birth_date?.slice(0,4)}</p>
+        )}
+        {!profile && (
+          <button onClick={onEditProfile} className="text-sky-500 text-xs mt-1">
+            + Fyll i din spelarprofil för bättre statistik
+          </button>
+        )}
       </div>
 
       <div className="p-4 flex flex-col gap-3">
