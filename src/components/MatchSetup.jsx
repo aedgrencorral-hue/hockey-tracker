@@ -6,8 +6,8 @@ export default function MatchSetup({ onStart, onBack }) {
   const [homeTeam, setHomeTeam] = useState('');
   const [awayTeam, setAwayTeam] = useState('');
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
-  const [videoOffset, setVideoOffset] = useState(120);
-  const [periodLength, setPeriodLength] = useState(20);
+  const [offsetMins, setOffsetMins] = useState(2);
+  const [offsetSecs, setOffsetSecs] = useState(0);
   const [trackedTeam, setTrackedTeam] = useState('home');
   const [urlError, setUrlError] = useState('');
 
@@ -21,15 +21,14 @@ export default function MatchSetup({ onStart, onBack }) {
   function handleStart() {
     if (!homeTeam || !awayTeam) return;
     const { matchId } = parseSvenskHockeyUrl(url);
+    const videoOffset = (parseInt(offsetMins) || 0) * 60 + (parseInt(offsetSecs) || 0);
     onStart({
       match_url: url,
       match_id: matchId,
       home_team: homeTeam,
       away_team: awayTeam,
       date,
-      video_offset: parseInt(videoOffset) || 120,
-      period_length: parseInt(periodLength) || 20,
-      tracked_team: trackedTeam,
+      video_offset: videoOffset,
     });
   }
 
@@ -107,28 +106,33 @@ export default function MatchSetup({ onStart, onBack }) {
         <div className="bg-slate-900 rounded-xl p-4 flex flex-col gap-3 border border-slate-800">
           <p className="text-slate-300 font-semibold text-sm">Videoinställningar</p>
           <div>
-            <label className="text-slate-400 text-xs block mb-1">
-              Hur många sekunder in i videon börjar period 1? (standard: 120)
+            <label className="text-slate-400 text-xs block mb-2">
+              Hur långt in i videon startar period 1? (tid innan nedsläpp)
             </label>
-            <input
-              type="number"
-              value={videoOffset}
-              onChange={e => setVideoOffset(e.target.value)}
-              className="w-full bg-slate-800 text-white rounded-lg p-3 text-base border border-slate-700 focus:border-sky-500 outline-none"
-            />
-          </div>
-          <div>
-            <label className="text-slate-400 text-xs block mb-1">Periodlängd (minuter)</label>
-            <div className="flex gap-2">
-              {[15, 20].map(v => (
-                <button
-                  key={v}
-                  onClick={() => setPeriodLength(v)}
-                  className={`flex-1 py-2 rounded-lg font-semibold text-sm transition ${periodLength === v ? 'bg-sky-600 text-white' : 'bg-slate-800 text-slate-400'}`}
-                >
-                  {v} min
-                </button>
-              ))}
+            <div className="flex items-center gap-2">
+              <div className="flex-1">
+                <input
+                  type="number"
+                  min="0"
+                  max="59"
+                  value={offsetMins}
+                  onChange={e => setOffsetMins(e.target.value)}
+                  className="w-full bg-slate-800 text-white rounded-lg p-3 text-base border border-slate-700 focus:border-sky-500 outline-none text-center"
+                />
+                <p className="text-slate-500 text-xs text-center mt-1">minuter</p>
+              </div>
+              <span className="text-white text-2xl font-black mb-4">:</span>
+              <div className="flex-1">
+                <input
+                  type="number"
+                  min="0"
+                  max="59"
+                  value={offsetSecs}
+                  onChange={e => setOffsetSecs(e.target.value)}
+                  className="w-full bg-slate-800 text-white rounded-lg p-3 text-base border border-slate-700 focus:border-sky-500 outline-none text-center"
+                />
+                <p className="text-slate-500 text-xs text-center mt-1">sekunder</p>
+              </div>
             </div>
           </div>
         </div>

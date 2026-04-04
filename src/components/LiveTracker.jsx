@@ -33,6 +33,7 @@ export default function LiveTracker({ matchData, saveSession, onFinish }) {
   const [customNote, setCustomNote] = useState('');
   const [showPenalty, setShowPenalty] = useState(false);
   const [toiActive, setToiActive] = useState(false);
+  const [showNextPeriod, setShowNextPeriod] = useState(false);
 
   function handleToi() {
     const type = toiActive ? 'toi_stop' : 'toi_start';
@@ -46,6 +47,15 @@ export default function LiveTracker({ matchData, saveSession, onFinish }) {
     addEvent('custom', customNote.trim().slice(0, 30));
     setCustomNote('');
     setShowCustom(false);
+  }
+
+  function handleNextPeriod() {
+    const next = period < 4 ? period + 1 : 4;
+    addEvent('period_end', `Period ${period} slut`);
+    setPeriod(next);
+    setRunning(false);
+    setShowNextPeriod(false);
+    if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
   }
 
   const { stats } = session;
@@ -65,16 +75,10 @@ export default function LiveTracker({ matchData, saveSession, onFinish }) {
           </div>
           <div className="text-right">
             <div className="text-2xl font-black font-mono text-white">{formatDuration(elapsed)}</div>
-            <div className="flex gap-2 justify-end mt-1">
-              {[1,2,3,4].map(p => (
-                <button
-                  key={p}
-                  onClick={() => setPeriod(p)}
-                  className={`text-xs font-bold px-2 py-1 rounded-lg transition ${period === p ? 'bg-sky-600 text-white' : 'bg-slate-800 text-slate-400'}`}
-                >
-                  {PERIOD_LABELS[p]}
-                </button>
-              ))}
+            <div className="mt-1">
+              <span className="bg-sky-600 text-white text-xs font-black px-3 py-1 rounded-full">
+                {PERIOD_LABELS[period]}
+              </span>
             </div>
           </div>
         </div>
@@ -108,6 +112,34 @@ export default function LiveTracker({ matchData, saveSession, onFinish }) {
         >
           {running ? '⏸ Pausa' : '▶ Starta'}
         </button>
+
+        {/* Period end button */}
+        {showNextPeriod ? (
+          <div className="bg-slate-800 rounded-2xl p-4 flex flex-col gap-3 border border-slate-600">
+            <p className="text-white font-bold text-center">Period {period} slut?</p>
+            <div className="flex gap-2">
+              <button
+                onClick={handleNextPeriod}
+                className="flex-1 py-3 bg-sky-600 text-white rounded-xl font-black active:scale-95 transition"
+              >
+                Ja, nästa period
+              </button>
+              <button
+                onClick={() => setShowNextPeriod(false)}
+                className="px-5 py-3 bg-slate-700 text-white rounded-xl font-semibold active:scale-95 transition"
+              >
+                Avbryt
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            onClick={() => setShowNextPeriod(true)}
+            className="w-full py-3 bg-slate-800 border border-slate-600 text-slate-300 rounded-2xl font-bold text-sm active:scale-95 transition"
+          >
+            🔔 Periodslutt / Nästa period
+          </button>
+        )}
 
         {/* Event buttons */}
         <div className="grid grid-cols-2 gap-3">
