@@ -26,6 +26,105 @@ function computeShifts(events) {
   return shifts;
 }
 
+function generateAnalysis(stats, shifts, events) {
+  const numShifts = shifts.length;
+  const totalTOI = shifts.reduce((s, sh) => s + sh.duration, 0);
+  const avgShift = numShifts > 0 ? Math.round(totalTOI / numShifts) : 0;
+  const totalActions = stats.shots + stats.passAttempts + stats.hits;
+  const actionsPerShift = numShifts > 0 ? totalActions / numShifts : 0;
+  const passAcc = stats.passAttempts > 0 ? Math.round((stats.passCompleted / stats.passAttempts) * 100) : null;
+  const shotAcc = stats.shots > 0 ? Math.round((stats.shotsOnGoal / stats.shots) * 100) : null;
+  const emptyShifts = numShifts > 0
+    ? shifts.filter(sh => {
+        const shiftEvents = events.filter(e =>
+          e.session_timestamp >= sh.start &&
+          e.session_timestamp <= sh.end &&
+          ['shot', 'shot_on_goal', 'goal', 'pass_attempt', 'pass_completed', 'hit'].includes(e.event_type)
+        );
+        return shiftEvents.length === 0;
+      }).length
+    : 0;
+
+  const analysis = [];
+  const focus = [];
+
+  // --- Actions/shift ---
+  if (numShifts > 0) {
+    if (actionsPerShift >= 2.0) {
+      analysis.push({ color: '#16a34a', icon: '🔥', title: 'Hög aktivitetsnivå', text: `${actionsPerShift.toFixed(1)} aktioner per byte – över riktmärket på 1.5–2.0. Du är konstant aktiv när du är på isen. Håll det.` });
+    } else if (actionsPerShift >= 1.5) {
+      analysis.push({ color: '#16a34a', icon: '✅', title: 'Bra aktivitetsnivå', text: `${actionsPerShift.toFixed(1)} aktioner per byte ligger inom riktmärket på 1.5–2.0. Sikta på att kliva över 2.0 i nästa match.` });
+    } else if (actionsPerShift >= 1.0) {
+      analysis.push({ color: '#f59e0b', icon: '📊', title: 'Aktioner per byte under riktmärket', text: `${actionsPerShift.toFixed(1)} aktioner per byte är en bra start men fortfarande under målet på 1.5–2.0.${emptyShifts > 0 ? ` ${emptyShifts} av ${numShifts} byten saknar registrerade aktioner – sikta på att göra något aktivt varje gång du är på isen.` : ''}` });
+      focus.push({ title: 'Aktivera varje byte', text: `Minst 1 konkret handling per byte – pass, skott eller tackling. Inga tombyten${emptyShifts > 0 ? ` (${emptyShifts} st denna match)` : ''}.` });
+    } else {
+      analysis.push({ color: '#ef4444', icon: '⚠️', title: 'Låg aktivitet per byte', text: `${actionsPerShift.toFixed(1)} aktioner per byte är under förväntat. Riktmärket är 1.5–2.0. Fokusera på att ta minst en aktiv handling varje gång du hoppar över sargen.` });
+      focus.push({ title: 'Aktivera varje byte', text: `Minst 1 konkret handling per byte. Du hade ${emptyShifts > 0 ? `${emptyShifts} tombyten` : 'låg aktivitet'} denna match – ändra det direkt.` });
+    }
+  }
+
+  // --- Passningskvalitet ---
+  if (passAcc === null) {
+    analysis.push({ color: '#94a3b8', icon: '🔄', title: 'Inga passningar registrerade', text: 'Inga passningsförsök loggades under matchen. Om passningar gjordes, se till att de taggas nästa gång.' });
+  } else if (passAcc >= 80) {
+    analysis.push({ color: '#16a34a', icon: '✅', title: 'Stark passningsprecision', text: `${passAcc}% passningsprecision totalt – det är en hög nivå. Passningsspelet fungerar bra. Behåll kvaliteten när tempot ökar i pressade lägen.` });
+  } else if (passAcc >= 65) {
+    analysis.push({ color: '#f59e0b', icon: '🔄', title: 'Godkänd passningsprecision', text: `${passAcc}% av passningarna gick fram – det är okej men det finns utrymme att klättra mot 75–80%. Välj säkrare passningsalternativ i pressade lägen.` });
+    focus.push({ title: 'Förbättra passningsprecisionen', text: `${passAcc}% är ett godkänt resultat men sikta på 75%+. Välj det enklare alternativet när du är pressad.` });
+  } else {
+    analysis.push({ color: '#ef4444', icon: '🎯', title: 'Passningsprecision behöver höjas', text: `${passAcc}% av passningarna gick fram – för låg nivå. Prioritera säkra passningsval framför riskfyllda alternativ, och bygg upp procenten match för match.` });
+    focus.push({ title: 'Säkrare passningsval', text: `${passAcc}% är för lågt. Välj alltid det säkraste alternativet – en lyckad kort passning är bättre än ett riskabelt försök.` });
+  }
+
+  // --- Offensivt hot ---
+  if (stats.shots === 0) {
+    analysis.push({ color: '#ef4444', icon: '🏒', title: 'Inget offensivt hot registrerat', text: 'Inga skott loggades under matchen. Sök aktivt avslutningslägen och tveka inte att avsluta när läget uppstår.' });
+    focus.push({ title: 'Skapa skottlägen', text: 'Sikta på minst 2 skott per match. Rör dig mot hål framför mål och ta beslutet att avsluta.' });
+  } else if (stats.shotsOnGoal === 0) {
+    analysis.push({ color: '#ef4444', icon: '🏒', title: 'Skott men inga på mål', text: `${stats.shots} skott registrerades men inga träffade mål. Fokusera på skottkvalitet – välj rätt läge framför att skjuta i en dålig vinkel.` });
+    focus.push({ title: 'Skott på mål varje period', text: 'Minst 1 skott på mål per period. Prioritera skottvinkel och timing framför antal skott.' });
+  } else if (shotAcc >= 60) {
+    analysis.push({ color: '#16a34a', icon: '🏒', title: 'Effektivt skottspel', text: `${stats.shotsOnGoal} av ${stats.shots} skott på mål (${shotAcc}%) – hög träffsäkerhet. Du väljer rätt lägen och avslutar med kvalitet.` });
+  } else {
+    analysis.push({ color: '#f59e0b', icon: '🏒', title: 'Offensivt hot behöver öka', text: `${stats.shotsOnGoal} av ${stats.shots} skott nådde mål (${shotAcc}%). Sök aktivt avslutningslägen och välj skott på mål framför passvarianten när läget är rätt.` });
+    if (!focus.some(f => f.title.includes('mål'))) {
+      focus.push({ title: 'Skott på mål varje period', text: `${shotAcc}% av skotten var på mål. Välj bättre lägen och ta beslutet att avsluta istället för att passa.` });
+    }
+  }
+
+  // --- Tacklingar som fokusområde om lågt ---
+  if (stats.hits === 0 && numShifts >= 5) {
+    focus.push({ title: 'Var fysisk i det defensiva spelet', text: 'Inga tacklingar registrerades. Var beredd att möta motspelare med styrka längs sargen och i hörnen.' });
+  }
+
+  // Håll focus på max 3
+  const focusFinal = focus.slice(0, 3);
+
+  // --- Sammanfattning ---
+  const parts = [];
+  if (numShifts > 0) {
+    parts.push(`Du spelade ${numShifts} byten med ett snitt på ${avgShift} sekunder och totalt ${fmtTime(totalTOI)} istid.`);
+  }
+  if (passAcc !== null) {
+    parts.push(passAcc >= 75
+      ? `Passningsprecisionen på ${passAcc}% är en styrka att bygga vidare på.`
+      : `Passningsprecisionen på ${passAcc}% har förbättringspotential.`);
+  }
+  if (stats.shots > 0) {
+    parts.push(shotAcc >= 50
+      ? `${stats.shotsOnGoal} av ${stats.shots} skott nådde mål – bra skottval.`
+      : `Av ${stats.shots} skott gick ${stats.shotsOnGoal} på mål – fokusera på bättre avslutningslägen.`);
+  }
+  if (actionsPerShift > 0) {
+    parts.push(actionsPerShift >= 1.5
+      ? `Aktivitetsnivån på ${actionsPerShift.toFixed(1)} aktioner per byte är bra.`
+      : `Nästa steg är att öka aktivitetsnivån till minst 1.5 aktioner per byte.`);
+  }
+  const summary = parts.join(' ');
+
+  return { analysis: analysis.slice(0, 3), focus: focusFinal, summary };
+}
+
 function computePeriodPassStats(events, period) {
   const pe = events.filter(e => e.period === period);
   const passAttempts = pe.filter(e => ['pass_attempt', 'pass_completed'].includes(e.event_type)).length;
@@ -195,6 +294,7 @@ export default function PlayerPerformanceReport({ session, onClose }) {
 
   const passAcc = stats.passAttempts > 0 ? Math.round((stats.passCompleted / stats.passAttempts) * 100) : 0;
   const shotAcc = stats.shots > 0 ? Math.round((stats.shotsOnGoal / stats.shots) * 100) : 0;
+  const { analysis, focus, summary } = useMemo(() => generateAnalysis(stats, shifts, events), [stats, shifts, events]);
 
   return (
     <>
@@ -350,6 +450,50 @@ export default function PlayerPerformanceReport({ session, onClose }) {
                       </div>
                     ))}
                   </div>
+                </div>
+              )}
+
+              {/* Analys */}
+              {analysis.length > 0 && (
+                <div>
+                  <p className="text-gray-400 font-bold text-xs mb-3 tracking-widest uppercase">Analys</p>
+                  <div className="flex flex-col gap-3">
+                    {analysis.map((a, i) => (
+                      <div key={i} className="flex gap-3 p-4 bg-gray-50 rounded-2xl border border-gray-100" style={{ borderLeftWidth: 4, borderLeftColor: a.color }}>
+                        <span className="text-xl leading-snug shrink-0">{a.icon}</span>
+                        <div>
+                          <p className="text-gray-900 font-bold text-sm mb-1">{a.title}</p>
+                          <p className="text-gray-500 text-xs leading-relaxed">{a.text}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Fokusområden */}
+              {focus.length > 0 && (
+                <div>
+                  <p className="text-gray-400 font-bold text-xs mb-3 tracking-widest uppercase">Fokusområden</p>
+                  <div className="flex flex-col gap-3">
+                    {focus.map((f, i) => (
+                      <div key={i} className="p-4 rounded-2xl" style={{ background: 'linear-gradient(145deg,#eff6ff,#e0f2fe)', border: '1px solid #bfdbfe' }}>
+                        <div className="flex items-center gap-2 mb-2">
+                          <div className="w-6 h-6 rounded-full bg-blue-600 text-white text-xs font-black flex items-center justify-center shrink-0">{i + 1}</div>
+                          <p className="text-blue-900 font-bold text-sm">{f.title}</p>
+                        </div>
+                        <p className="text-blue-700 text-xs leading-relaxed pl-8">{f.text}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Sammanfattning */}
+              {summary && (
+                <div className="rounded-2xl p-5 text-white" style={{ background: 'linear-gradient(135deg,#1e3a8a,#1a56db)' }}>
+                  <p className="text-blue-200 font-bold text-xs mb-2 tracking-widest uppercase">Sammanfattning</p>
+                  <p className="text-white text-sm leading-relaxed">{summary}</p>
                 </div>
               )}
 
