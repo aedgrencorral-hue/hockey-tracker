@@ -200,17 +200,24 @@ export default function PlayerPerformanceReport({ session, onClose }) {
     <>
       <style>{`
         @media print {
-          body > *:not(#print-report-root) { display: none !important; }
-          #player-report-modal { position: static !important; background: none !important; padding: 0 !important; }
-          #player-report { box-shadow: none !important; border-radius: 0 !important; max-width: 100% !important; width: 100% !important; }
-          .print\\:hidden { display: none !important; }
+          body * { visibility: hidden !important; }
+          #player-report, #player-report * { visibility: visible !important; }
+          #player-report {
+            position: fixed !important;
+            top: 0 !important; left: 0 !important; right: 0 !important;
+            width: 100% !important; max-width: 100% !important;
+            border-radius: 0 !important; box-shadow: none !important;
+            overflow: visible !important; margin: 0 !important;
+          }
+          .print-hidden { display: none !important; visibility: hidden !important; }
+          * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
           @page { size: A4; margin: 12mm; }
         }
       `}</style>
 
       <div
         id="player-report-modal"
-        className="fixed inset-0 bg-black/60 z-50 overflow-y-auto print:hidden-overlay"
+        className="fixed inset-0 bg-black/60 z-50 overflow-y-auto print-hidden-overlay"
         onClick={e => e.target === e.currentTarget && onClose()}
       >
         <div className="min-h-screen flex items-start justify-center p-4 py-8">
@@ -220,7 +227,7 @@ export default function PlayerPerformanceReport({ session, onClose }) {
           >
             {/* Header */}
             <div className="bg-gradient-to-br from-blue-700 via-blue-600 to-indigo-700 px-6 py-7 text-white">
-              <div className="flex items-center justify-between mb-1 print:hidden">
+              <div className="flex items-center justify-between mb-1 print-hidden">
                 <span className="text-blue-200 text-xs font-semibold tracking-widest uppercase">Player Performance Report</span>
                 <button onClick={onClose} className="text-white/60 hover:text-white text-2xl leading-none transition">✕</button>
               </div>
@@ -349,7 +356,7 @@ export default function PlayerPerformanceReport({ session, onClose }) {
               {/* PDF button */}
               <button
                 onClick={() => window.print()}
-                className="w-full py-4 bg-blue-600 text-white rounded-2xl font-black text-base active:scale-95 transition print:hidden"
+                className="w-full py-4 bg-blue-600 text-white rounded-2xl font-black text-base active:scale-95 transition print-hidden"
               >
                 Spara som PDF (A4)
               </button>
