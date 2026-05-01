@@ -1,0 +1,362 @@
+import { useMemo } from 'react';
+
+function fmtTime(secs) {
+  const m = Math.floor(secs / 60);
+  const s = secs % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+function computeShifts(events) {
+  const sorted = [...events].sort((a, b) => a.session_timestamp - b.session_timestamp);
+  const shifts = [];
+  let currentStart = null;
+  for (const e of sorted) {
+    if (e.event_type === 'toi_start') {
+      currentStart = e;
+    } else if (e.event_type === 'toi_stop' && currentStart) {
+      shifts.push({
+        start: currentStart.session_timestamp,
+        end: e.session_timestamp,
+        duration: e.session_timestamp - currentStart.session_timestamp,
+        period: currentStart.period,
+      });
+      currentStart = null;
+    }
+  }
+  return shifts;
+}
+
+function computePeriodPassStats(events, period) {
+  const pe = events.filter(e => e.period === period);
+  const passAttempts = pe.filter(e => ['pass_attempt', 'pass_completed'].includes(e.event_type)).length;
+  const passCompleted = pe.filter(e => e.event_type === 'pass_completed').length;
+  return { passAttempts, passCompleted };
+}
+
+// SVG Donut Chart
+function DonutChart({ data }) {
+  const total = data.reduce((s, d) => s + d.value, 0);
+  const R = 54, CX = 72, CY = 72;
+  const C = 2 * Math.PI * R;
+  let cumulative = 0;
+  const segments = data.map(d => {
+    const len = total > 0 ? (d.value / total) * C : 0;
+    const seg = { ...d, len, offset: C - cumulative };
+    cumulative += len;
+    return seg;
+  });
+
+  return (
+    <svg viewBox="0 0 144 144" className="w-full max-w-[144px]">
+      {total === 0 ? (
+        <circle cx={CX} cy={CY} r={R} fill="none" stroke="#e5e7eb" strokeWidth="22" />
+      ) : (
+        segments.map((seg, i) => (
+          <circle
+            key={i}
+            cx={CX} cy={CY} r={R}
+            fill="none"
+            stroke={seg.color}
+            strokeWidth="22"
+            strokeDasharray={`${seg.len} ${C - seg.len}`}
+            strokeDashoffset={seg.offset}
+            style={{ transform: 'rotate(-90deg)', transformOrigin: `${CX}px ${CY}px` }}
+          />
+        ))
+      )}
+      <text x={CX} y={CY + 5} textAnchor="middle" fontSize="18" fill="#111827" fontWeight="900">{total}</text>
+      <text x={CX} y={CY + 18} textAnchor="middle" fontSize="9" fill="#9ca3af">actions</text>
+    </svg>
+  );
+}
+
+// SVG Bar Chart (TOI per period)
+function BarChart({ data }) {
+  const maxVal = Math.max(...data.map(d => d.value), 1);
+  const W = 220, H = 110, barW = 44, gap = 18, padL = 28, padB = 22;
+  const chartH = H - padB;
+
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full">
+      <text x={2} y={10} fontSize="8" fill="#9ca3af">sek</text>
+      {data.map((d, i) => {
+        const barH = maxVal > 0 ? Math.max((d.value / maxVal) * chartH, d.value > 0 ? 3 : 0) : 0;
+        const x = padL + i * (barW + gap);
+        const y = chartH - barH;
+        return (
+          <g key={i}>
+            <rect x={x} y={y} width={barW} height={barH} rx="5" fill={d.color} opacity="0.9" />
+            <text x={x + barW / 2} y={chartH + 14} textAnchor="middle" fontSize="11" fill="#374151" fontWeight="700">{d.label}</text>
+            {d.value > 0 && (
+              <text x={x + barW / 2} y={y - 4} textAnchor="middle" fontSize="9" fill="#374151">{fmtTime(d.value)}</text>
+            )}
+          </g>
+        );
+      })}
+      <line x1={padL - 4} y1={chartH} x2={W} y2={chartH} stroke="#e5e7eb" strokeWidth="1" />
+    </svg>
+  );
+}
+
+// SVG Line Chart (pass% per period)
+function LineChart({ data }) {
+  const W = 280, H = 110, padL = 32, padR = 12, padB = 22, padT = 16;
+  const chartW = W - padL - padR;
+  const chartH = H - padB - padT;
+
+  if (data.length < 2) {
+    return (
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full">
+        <text x={W / 2} y={H / 2} textAnchor="middle" fontSize="11" fill="#9ca3af">
+          Behöver data från minst 2 perioder
+        </text>
+      </svg>
+    );
+  }
+
+  const points = data.map((d, i) => ({
+    x: padL + (i / (data.length - 1)) * chartW,
+    y: padT + chartH - (d.value / 100) * chartH,
+    ...d,
+  }));
+
+  const polyline = points.map(p => `${p.x},${p.y}`).join(' ');
+  const areaPoints = [
+    `${points[0].x},${padT + chartH}`,
+    ...points.map(p => `${p.x},${p.y}`),
+    `${points[points.length - 1].x},${padT + chartH}`,
+  ].join(' ');
+
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full">
+      {[0, 50, 100].map(pct => {
+        const y = padT + chartH - (pct / 100) * chartH;
+        return (
+          <g key={pct}>
+            <line x1={padL} y1={y} x2={W - padR} y2={y} stroke="#f3f4f6" strokeWidth="1" />
+            <text x={padL - 4} y={y + 3} textAnchor="end" fontSize="8" fill="#d1d5db">{pct}%</text>
+          </g>
+        );
+      })}
+      <polygon points={areaPoints} fill="#3b82f6" opacity="0.07" />
+      <polyline points={polyline} fill="none" stroke="#3b82f6" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      {points.map((p, i) => (
+        <g key={i}>
+          <circle cx={p.x} cy={p.y} r="4" fill="#fff" stroke="#3b82f6" strokeWidth="2" />
+          <text x={p.x} y={H - 5} textAnchor="middle" fontSize="11" fill="#374151" fontWeight="700">{p.label}</text>
+          <text x={p.x} y={p.y - 8} textAnchor="middle" fontSize="10" fill="#1d4ed8" fontWeight="800">{p.value}%</text>
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+const PERIOD_COLORS = { 1: '#3b82f6', 2: '#10b981', 3: '#f59e0b', 4: '#8b5cf6' };
+const PERIOD_BAR_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6'];
+
+export default function PlayerPerformanceReport({ session, onClose }) {
+  const { events = [], stats, home_team, away_team, date } = session;
+
+  const shifts = useMemo(() => computeShifts(events), [events]);
+
+  const totalTOI = shifts.reduce((s, sh) => s + sh.duration, 0);
+  const numShifts = shifts.length;
+  const avgShift = numShifts > 0 ? Math.round(totalTOI / numShifts) : 0;
+  const totalActions = stats.shots + stats.passAttempts + stats.hits;
+  const actionsPerShift = numShifts > 0 ? (totalActions / numShifts).toFixed(1) : '0';
+
+  const periodTOIData = useMemo(() => {
+    return [1, 2, 3, 4].map((p, i) => ({
+      label: p === 4 ? 'OT' : `P${p}`,
+      value: shifts.filter(sh => sh.period === p).reduce((s, sh) => s + sh.duration, 0),
+      color: PERIOD_BAR_COLORS[i],
+    })).filter(d => d.value > 0);
+  }, [shifts]);
+
+  const donutData = [
+    { label: 'Passningar', value: stats.passAttempts, color: '#3b82f6' },
+    { label: 'Skott', value: stats.shots, color: '#f59e0b' },
+    { label: 'Tacklingar', value: stats.hits, color: '#ef4444' },
+  ].filter(d => d.value > 0);
+
+  const lineData = useMemo(() => {
+    return [1, 2, 3, 4].map(p => {
+      const { passAttempts, passCompleted } = computePeriodPassStats(events, p);
+      return passAttempts > 0
+        ? { label: p === 4 ? 'OT' : `P${p}`, value: Math.round((passCompleted / passAttempts) * 100) }
+        : null;
+    }).filter(Boolean);
+  }, [events]);
+
+  const matchDuration = useMemo(() => {
+    const ts = events.map(e => e.session_timestamp);
+    return ts.length > 0 ? Math.max(...ts) : 3600;
+  }, [events]);
+
+  const passAcc = stats.passAttempts > 0 ? Math.round((stats.passCompleted / stats.passAttempts) * 100) : 0;
+  const shotAcc = stats.shots > 0 ? Math.round((stats.shotsOnGoal / stats.shots) * 100) : 0;
+
+  return (
+    <>
+      <style>{`
+        @media print {
+          body > *:not(#print-report-root) { display: none !important; }
+          #player-report-modal { position: static !important; background: none !important; padding: 0 !important; }
+          #player-report { box-shadow: none !important; border-radius: 0 !important; max-width: 100% !important; width: 100% !important; }
+          .print\\:hidden { display: none !important; }
+          @page { size: A4; margin: 12mm; }
+        }
+      `}</style>
+
+      <div
+        id="player-report-modal"
+        className="fixed inset-0 bg-black/60 z-50 overflow-y-auto print:hidden-overlay"
+        onClick={e => e.target === e.currentTarget && onClose()}
+      >
+        <div className="min-h-screen flex items-start justify-center p-4 py-8">
+          <div
+            id="player-report"
+            className="bg-white w-full max-w-md rounded-3xl overflow-hidden shadow-2xl"
+          >
+            {/* Header */}
+            <div className="bg-gradient-to-br from-blue-700 via-blue-600 to-indigo-700 px-6 py-7 text-white">
+              <div className="flex items-center justify-between mb-1 print:hidden">
+                <span className="text-blue-200 text-xs font-semibold tracking-widest uppercase">Player Performance Report</span>
+                <button onClick={onClose} className="text-white/60 hover:text-white text-2xl leading-none transition">✕</button>
+              </div>
+              <h1 className="text-2xl font-black mt-1 leading-tight">
+                {home_team} <span className="text-blue-200 font-light text-xl">vs</span> {away_team}
+              </h1>
+              <p className="text-blue-200 text-sm mt-1">{date}</p>
+            </div>
+
+            {/* KPI row */}
+            <div className="grid grid-cols-4 border-b border-gray-100">
+              {[
+                { label: 'Istid', value: fmtTime(totalTOI) },
+                { label: 'Byten', value: numShifts },
+                { label: 'Snitt-byte', value: `${avgShift}s` },
+                { label: 'Actions/byte', value: actionsPerShift },
+              ].map(({ label, value }) => (
+                <div key={label} className="text-center py-4 border-r border-gray-100 last:border-r-0">
+                  <p className="text-gray-900 font-black text-lg leading-none">{value}</p>
+                  <p className="text-gray-400 text-xs mt-1 leading-tight">{label}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="p-5 flex flex-col gap-5">
+
+              {/* Charts row */}
+              <div className="grid grid-cols-2 gap-3">
+                <div className="bg-gray-50 rounded-2xl p-4">
+                  <p className="text-gray-500 font-bold text-xs mb-3 tracking-widest uppercase">Istid / Period</p>
+                  {periodTOIData.length > 0
+                    ? <BarChart data={periodTOIData} />
+                    : <p className="text-gray-400 text-xs text-center py-6">Inga istids-events</p>
+                  }
+                </div>
+
+                <div className="bg-gray-50 rounded-2xl p-4">
+                  <p className="text-gray-500 font-bold text-xs mb-3 tracking-widest uppercase">Actionsfördelning</p>
+                  {donutData.length > 0 ? (
+                    <div className="flex flex-col items-center gap-3">
+                      <DonutChart data={donutData} />
+                      <div className="flex flex-col gap-1.5 w-full">
+                        {donutData.map(d => (
+                          <div key={d.label} className="flex items-center gap-2">
+                            <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: d.color }} />
+                            <span className="text-gray-500 text-xs">{d.label}</span>
+                            <span className="text-gray-900 text-xs font-bold ml-auto">{d.value}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-gray-400 text-xs text-center py-6">Inga actions</p>
+                  )}
+                </div>
+              </div>
+
+              {/* Line chart */}
+              <div className="bg-gray-50 rounded-2xl p-4">
+                <p className="text-gray-500 font-bold text-xs mb-3 tracking-widest uppercase">Passningsprocent / Period</p>
+                <LineChart data={lineData} />
+              </div>
+
+              {/* Stats cards */}
+              <div className="grid grid-cols-3 gap-3">
+                <div className="bg-blue-50 rounded-2xl p-4 border border-blue-100">
+                  <p className="text-blue-400 text-xs font-bold uppercase tracking-wide mb-2">Skott</p>
+                  <p className="text-gray-900 font-black text-2xl">{stats.shots}</p>
+                  <p className="text-gray-500 text-xs mt-1">{stats.shotsOnGoal} på mål</p>
+                  <p className="text-blue-600 text-xs font-bold mt-0.5">{shotAcc}% träff</p>
+                </div>
+                <div className="bg-green-50 rounded-2xl p-4 border border-green-100">
+                  <p className="text-green-400 text-xs font-bold uppercase tracking-wide mb-2">Passningar</p>
+                  <p className="text-gray-900 font-black text-2xl">{stats.passCompleted}</p>
+                  <p className="text-gray-500 text-xs mt-1">av {stats.passAttempts}</p>
+                  <p className="text-green-600 text-xs font-bold mt-0.5">{passAcc}%</p>
+                </div>
+                <div className="bg-orange-50 rounded-2xl p-4 border border-orange-100">
+                  <p className="text-orange-400 text-xs font-bold uppercase tracking-wide mb-2">Tacklingar</p>
+                  <p className="text-gray-900 font-black text-2xl">{stats.hits}</p>
+                  <p className="text-gray-500 text-xs mt-1">&nbsp;</p>
+                  <p className="text-orange-600 text-xs font-bold mt-0.5">
+                    {stats.penaltyMinutes > 0 ? `${stats.penaltyMinutes} min utvis.` : ' '}
+                  </p>
+                </div>
+              </div>
+
+              {/* Shifts visualization */}
+              {shifts.length > 0 && (
+                <div className="bg-gray-50 rounded-2xl p-4">
+                  <p className="text-gray-500 font-bold text-xs mb-4 tracking-widest uppercase">Byten ({numShifts} st)</p>
+                  <div className="flex flex-col gap-2">
+                    {shifts.map((shift, i) => {
+                      const startPct = matchDuration > 0 ? (shift.start / matchDuration) * 100 : 0;
+                      const widthPct = matchDuration > 0 ? Math.max((shift.duration / matchDuration) * 100, 1.5) : 1.5;
+                      const color = PERIOD_COLORS[shift.period] || '#8b5cf6';
+                      return (
+                        <div key={i} className="flex items-center gap-2">
+                          <span className="text-xs text-gray-400 w-14 shrink-0 font-mono text-right">{fmtTime(shift.duration)}</span>
+                          <div className="flex-1 bg-gray-200 rounded-full h-3 relative overflow-hidden">
+                            <div
+                              className="absolute h-full rounded-full opacity-90"
+                              style={{
+                                left: `${Math.min(startPct, 98)}%`,
+                                width: `${widthPct}%`,
+                                backgroundColor: color,
+                              }}
+                            />
+                          </div>
+                          <span className="text-xs font-bold w-6 shrink-0" style={{ color }}>P{shift.period}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="flex gap-4 mt-3 flex-wrap">
+                    {[1, 2, 3, 4].filter(p => shifts.some(sh => sh.period === p)).map(p => (
+                      <div key={p} className="flex items-center gap-1.5">
+                        <div className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: PERIOD_COLORS[p] }} />
+                        <span className="text-xs text-gray-500">{p === 4 ? 'OT' : `P${p}`}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* PDF button */}
+              <button
+                onClick={() => window.print()}
+                className="w-full py-4 bg-blue-600 text-white rounded-2xl font-black text-base active:scale-95 transition print:hidden"
+              >
+                Spara som PDF (A4)
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}

@@ -2,6 +2,7 @@ import { buildVideoLink } from '../utils/timestampUtils';
 import { exportAsJSON, exportAsCSV, copyAsText } from '../utils/exportUtils';
 import { useSweHockeyStats } from '../hooks/useSweHockeyStats';
 import { useEffect, useState } from 'react';
+import PlayerPerformanceReport from './PlayerPerformanceReport';
 
 const EVENT_LABELS = {
   shot: '🏒 Skott', shot_on_goal: '🎯 Skott på mål', goal: '⚽ MÅL',
@@ -66,6 +67,7 @@ export default function Summary({ session, onBack, onNewMatch }) {
   const { stats: sweStats, loading, fetchStats } = useSweHockeyStats();
   const [copied, setCopied] = useState(false);
   const [showFullLog, setShowFullLog] = useState(false);
+  const [showReport, setShowReport] = useState(false);
 
   useEffect(() => {
     if (home_team && away_team && date) fetchStats(home_team, away_team, date);
@@ -240,10 +242,21 @@ export default function Summary({ session, onBack, onNewMatch }) {
           </div>
         </div>
 
+        <button
+          onClick={() => setShowReport(true)}
+          className="w-full py-4 bg-indigo-600 text-white rounded-2xl font-black text-lg active:scale-95 transition"
+        >
+          Visa Performance Report
+        </button>
+
         <button onClick={onNewMatch} className="w-full py-4 bg-blue-600 text-white rounded-2xl font-black text-lg active:scale-95 transition">
           + Ny match
         </button>
       </div>
+
+      {showReport && (
+        <PlayerPerformanceReport session={session} onClose={() => setShowReport(false)} />
+      )}
     </div>
   );
 }
