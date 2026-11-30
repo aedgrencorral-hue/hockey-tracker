@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import logo from '../assets/future-academy-logo.png'
 
 export default function Auth({ onSignIn, onSignUp, onGuest }) {
   const [mode, setMode] = useState('login') // login | signup
@@ -28,6 +29,7 @@ export default function Auth({ onSignIn, onSignUp, onGuest }) {
   return (
     <div className="min-h-screen bg-neutral-950 flex flex-col justify-center p-6">
       <div className="mb-10 text-center">
+        <img src={logo} alt="Future Academy" className="h-16 w-auto mx-auto mb-2" />
         <h1 className="text-4xl font-black">🏒</h1>
         <h2 className="font-display uppercase tracking-wide text-3xl font-bold text-neutral-50 mt-2">Hockey Tracker</h2>
         <p className="text-neutral-400 text-sm mt-1">Spåra matcher live, synkat med videon</p>

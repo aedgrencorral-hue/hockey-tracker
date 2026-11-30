@@ -8,6 +8,7 @@ import ProfileSetup from './components/ProfileSetup';
 import { useSessions } from './hooks/useSession';
 import { useAuth } from './hooks/useAuth';
 import { useProfile } from './hooks/useProfile';
+import logo from './assets/future-academy-logo.png';
 
 export default function App() {
   const { user, loading, signIn, signUp, signOut } = useAuth();
@@ -21,7 +22,8 @@ export default function App() {
 
   if (loading || profileLoading) {
     return (
-      <div className="min-h-screen bg-neutral-950 flex items-center justify-center">
+      <div className="min-h-screen bg-neutral-950 flex flex-col items-center justify-center gap-2">
+        <img src={logo} alt="Future Academy" className="h-16 w-auto" />
         <div className="text-4xl">🏒</div>
       </div>
     );

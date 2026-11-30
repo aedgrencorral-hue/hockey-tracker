@@ -251,8 +251,8 @@ function LineChart({ data }) {
   );
 }
 
-const PERIOD_COLORS = { 1: '#ff5722', 2: '#10b981', 3: '#f59e0b', 4: '#8b5cf6' };
-const PERIOD_BAR_COLORS = ['#ff5722', '#10b981', '#f59e0b', '#8b5cf6'];
+const PERIOD_COLORS = { 1: '#ae0e0e', 2: '#10b981', 3: '#f59e0b', 4: '#8b5cf6' };
+const PERIOD_BAR_COLORS = ['#ae0e0e', '#10b981', '#f59e0b', '#8b5cf6'];
 
 export default function PlayerPerformanceReport({ session, onClose }) {
   const { events = [], stats, home_team, away_team, date } = session;
@@ -274,7 +274,7 @@ export default function PlayerPerformanceReport({ session, onClose }) {
   }, [shifts]);
 
   const donutData = [
-    { label: 'Passningar', value: stats.passAttempts, color: '#ff5722' },
+    { label: 'Passningar', value: stats.passAttempts, color: '#ae0e0e' },
     { label: 'Skott', value: stats.shots, color: '#f59e0b' },
     { label: 'Tacklingar', value: stats.hits, color: '#ef4444' },
   ].filter(d => d.value > 0);
@@ -334,7 +334,7 @@ export default function PlayerPerformanceReport({ session, onClose }) {
             className="bg-white w-full max-w-md rounded-3xl overflow-hidden shadow-2xl"
           >
             {/* Header */}
-            <div className="bg-gradient-to-br from-ember-700 via-ember-600 to-orange-700 px-6 py-7 text-white">
+            <div className="bg-gradient-to-br from-ember-700 via-ember-600 to-ember-800 px-6 py-7 text-white">
               <div className="flex items-center gap-2 mb-1 print-hidden">
                 <button
                   onClick={onClose}
@@ -419,11 +419,11 @@ export default function PlayerPerformanceReport({ session, onClose }) {
                   <p className="text-gray-500 text-xs mt-1">av {stats.passAttempts}</p>
                   <p className="text-green-600 text-xs font-bold mt-0.5">{passAcc}%</p>
                 </div>
-                <div className="bg-orange-50 rounded-2xl p-4 border border-orange-100">
-                  <p className="text-orange-400 text-xs font-bold uppercase tracking-wide mb-2">Tacklingar</p>
+                <div className="bg-ember-50 rounded-2xl p-4 border border-ember-100">
+                  <p className="text-ember-400 text-xs font-bold uppercase tracking-wide mb-2">Tacklingar</p>
                   <p className="text-gray-900 font-black text-2xl">{stats.hits}</p>
                   <p className="text-gray-500 text-xs mt-1">&nbsp;</p>
-                  <p className="text-orange-600 text-xs font-bold mt-0.5">
+                  <p className="text-ember-600 text-xs font-bold mt-0.5">
                     {stats.penaltyMinutes > 0 ? `${stats.penaltyMinutes} min utvis.` : ' '}
                   </p>
                 </div>
