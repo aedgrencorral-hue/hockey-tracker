@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { supabase } from '../lib/supabase';
+import { applyEventToStats } from '../lib/statAccumulator';
 
 const STORAGE_KEY = 'hockey_tracker_sessions';
 
@@ -72,7 +73,7 @@ export function useActiveSession(initialData, saveSession) {
     }
   }));
 
-  const [running, setRunning] = useState(false);
+  const [running, setRunning] = useState(true);
   const [elapsed, setElapsed] = useState(0);
   const [period, setPeriod] = useState(1);
   const intervalRef = useRef(null);
@@ -97,7 +98,7 @@ export function useActiveSession(initialData, saveSession) {
     return () => clearInterval(autoSaveRef.current);
   }, [running, saveSession]);
 
-  const addEvent = useCallback((eventType, note = '') => {
+  const addEvent = useCallback((eventType, note = '', extra = {}) => {
     if (navigator.vibrate) navigator.vibrate(50);
     const periodLength = (session.period_length || 20) * 60;
     const withinPeriod = elapsed % periodLength;
@@ -113,21 +114,13 @@ export function useActiveSession(initialData, saveSession) {
       video_timestamp: videoTimestamp,
       game_time: gameTime,
       period,
-      note
+      note,
+      ...extra,
     };
 
     setSession(s => {
       const events = [event, ...s.events];
-      const stats = { ...s.stats };
-      if (eventType === 'shot') stats.shots++;
-      if (eventType === 'shot_on_goal') { stats.shots++; stats.shotsOnGoal++; }
-      if (eventType === 'goal') { stats.shots++; stats.shotsOnGoal++; stats.goals++; }
-      if (eventType === 'pass_attempt') stats.passAttempts++;
-      if (eventType === 'pass_completed') { stats.passAttempts++; stats.passCompleted++; }
-      if (eventType === 'hit') stats.hits++;
-      if (eventType === 'penalty_2') stats.penaltyMinutes += 2;
-      if (eventType === 'penalty_4') stats.penaltyMinutes += 4;
-      if (eventType === 'penalty_5') stats.penaltyMinutes += 5;
+      const stats = applyEventToStats(s.stats, event, 1);
       return { ...s, events, stats };
     });
 
@@ -139,17 +132,7 @@ export function useActiveSession(initialData, saveSession) {
     setSession(s => {
       if (s.events.length === 0) return s;
       const [last, ...rest] = s.events;
-      const stats = { ...s.stats };
-      const t = last.event_type;
-      if (t === 'shot') stats.shots = Math.max(0, stats.shots - 1);
-      if (t === 'shot_on_goal') { stats.shots = Math.max(0, stats.shots - 1); stats.shotsOnGoal = Math.max(0, stats.shotsOnGoal - 1); }
-      if (t === 'goal') { stats.shots = Math.max(0, stats.shots - 1); stats.shotsOnGoal = Math.max(0, stats.shotsOnGoal - 1); stats.goals = Math.max(0, stats.goals - 1); }
-      if (t === 'pass_attempt') stats.passAttempts = Math.max(0, stats.passAttempts - 1);
-      if (t === 'pass_completed') { stats.passAttempts = Math.max(0, stats.passAttempts - 1); stats.passCompleted = Math.max(0, stats.passCompleted - 1); }
-      if (t === 'hit') stats.hits = Math.max(0, stats.hits - 1);
-      if (t === 'penalty_2') stats.penaltyMinutes = Math.max(0, stats.penaltyMinutes - 2);
-      if (t === 'penalty_4') stats.penaltyMinutes = Math.max(0, stats.penaltyMinutes - 4);
-      if (t === 'penalty_5') stats.penaltyMinutes = Math.max(0, stats.penaltyMinutes - 5);
+      const stats = applyEventToStats(s.stats, last, -1);
       return { ...s, events: rest, stats };
     });
   }, []);
@@ -158,17 +141,7 @@ export function useActiveSession(initialData, saveSession) {
     setSession(s => {
       const event = s.events.find(e => e.id === id);
       if (!event) return s;
-      const stats = { ...s.stats };
-      const t = event.event_type;
-      if (t === 'shot') stats.shots = Math.max(0, stats.shots - 1);
-      if (t === 'shot_on_goal') { stats.shots = Math.max(0, stats.shots - 1); stats.shotsOnGoal = Math.max(0, stats.shotsOnGoal - 1); }
-      if (t === 'goal') { stats.shots = Math.max(0, stats.shots - 1); stats.shotsOnGoal = Math.max(0, stats.shotsOnGoal - 1); stats.goals = Math.max(0, stats.goals - 1); }
-      if (t === 'pass_attempt') stats.passAttempts = Math.max(0, stats.passAttempts - 1);
-      if (t === 'pass_completed') { stats.passAttempts = Math.max(0, stats.passAttempts - 1); stats.passCompleted = Math.max(0, stats.passCompleted - 1); }
-      if (t === 'hit') stats.hits = Math.max(0, stats.hits - 1);
-      if (t === 'penalty_2') stats.penaltyMinutes = Math.max(0, stats.penaltyMinutes - 2);
-      if (t === 'penalty_4') stats.penaltyMinutes = Math.max(0, stats.penaltyMinutes - 4);
-      if (t === 'penalty_5') stats.penaltyMinutes = Math.max(0, stats.penaltyMinutes - 5);
+      const stats = applyEventToStats(s.stats, event, -1);
       return { ...s, events: s.events.filter(e => e.id !== id), stats };
     });
   }, []);

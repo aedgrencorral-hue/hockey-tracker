@@ -17,7 +17,8 @@ function computeShifts(events) {
       shifts.push({
         start: currentStart.session_timestamp,
         end: e.session_timestamp,
-        duration: e.session_timestamp - currentStart.session_timestamp,
+        duration: Math.max(0, e.session_timestamp - currentStart.session_timestamp - (e.paused_seconds || 0)),
+        pausedSeconds: e.paused_seconds || 0,
         period: currentStart.period,
       });
       currentStart = null;
@@ -237,21 +238,21 @@ function LineChart({ data }) {
           </g>
         );
       })}
-      <polygon points={areaPoints} fill="#3b82f6" opacity="0.07" />
-      <polyline points={polyline} fill="none" stroke="#3b82f6" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      <polygon points={areaPoints} fill="#ff5722" opacity="0.07" />
+      <polyline points={polyline} fill="none" stroke="#ff5722" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
       {points.map((p, i) => (
         <g key={i}>
-          <circle cx={p.x} cy={p.y} r="4" fill="#fff" stroke="#3b82f6" strokeWidth="2" />
+          <circle cx={p.x} cy={p.y} r="4" fill="#fff" stroke="#ff5722" strokeWidth="2" />
           <text x={p.x} y={H - 5} textAnchor="middle" fontSize="11" fill="#374151" fontWeight="700">{p.label}</text>
-          <text x={p.x} y={p.y - 8} textAnchor="middle" fontSize="10" fill="#1d4ed8" fontWeight="800">{p.value}%</text>
+          <text x={p.x} y={p.y - 8} textAnchor="middle" fontSize="10" fill="#c2340c" fontWeight="800">{p.value}%</text>
         </g>
       ))}
     </svg>
   );
 }
 
-const PERIOD_COLORS = { 1: '#3b82f6', 2: '#10b981', 3: '#f59e0b', 4: '#8b5cf6' };
-const PERIOD_BAR_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6'];
+const PERIOD_COLORS = { 1: '#ff5722', 2: '#10b981', 3: '#f59e0b', 4: '#8b5cf6' };
+const PERIOD_BAR_COLORS = ['#ff5722', '#10b981', '#f59e0b', '#8b5cf6'];
 
 export default function PlayerPerformanceReport({ session, onClose }) {
   const { events = [], stats, home_team, away_team, date } = session;
@@ -273,7 +274,7 @@ export default function PlayerPerformanceReport({ session, onClose }) {
   }, [shifts]);
 
   const donutData = [
-    { label: 'Passningar', value: stats.passAttempts, color: '#3b82f6' },
+    { label: 'Passningar', value: stats.passAttempts, color: '#ff5722' },
     { label: 'Skott', value: stats.shots, color: '#f59e0b' },
     { label: 'Tacklingar', value: stats.hits, color: '#ef4444' },
   ].filter(d => d.value > 0);
@@ -320,21 +321,34 @@ export default function PlayerPerformanceReport({ session, onClose }) {
         className="fixed inset-0 bg-black/60 z-50 overflow-y-auto print-hidden-overlay"
         onClick={e => e.target === e.currentTarget && onClose()}
       >
+        <button
+          onClick={onClose}
+          aria-label="Stäng rapport"
+          className="print-hidden fixed top-4 right-4 z-[60] w-11 h-11 rounded-full bg-white text-black text-xl font-black shadow-lg flex items-center justify-center active:scale-90 transition"
+        >
+          ✕
+        </button>
         <div className="min-h-screen flex items-start justify-center p-4 py-8">
           <div
             id="player-report"
             className="bg-white w-full max-w-md rounded-3xl overflow-hidden shadow-2xl"
           >
             {/* Header */}
-            <div className="bg-gradient-to-br from-blue-700 via-blue-600 to-indigo-700 px-6 py-7 text-white">
-              <div className="flex items-center justify-between mb-1 print-hidden">
-                <span className="text-blue-200 text-xs font-semibold tracking-widest uppercase">Player Performance Report</span>
-                <button onClick={onClose} className="text-white/60 hover:text-white text-2xl leading-none transition">✕</button>
+            <div className="bg-gradient-to-br from-ember-700 via-ember-600 to-orange-700 px-6 py-7 text-white">
+              <div className="flex items-center gap-2 mb-1 print-hidden">
+                <button
+                  onClick={onClose}
+                  aria-label="Tillbaka"
+                  className="w-9 h-9 shrink-0 rounded-full bg-white/20 border border-white/40 text-white text-lg flex items-center justify-center active:scale-90 transition"
+                >
+                  ←
+                </button>
+                <span className="text-ember-100 text-xs font-semibold tracking-widest uppercase">Player Performance Report</span>
               </div>
-              <h1 className="text-2xl font-black mt-1 leading-tight">
-                {home_team} <span className="text-blue-200 font-light text-xl">vs</span> {away_team}
+              <h1 className="font-display uppercase tracking-wide text-2xl font-bold mt-1 leading-tight">
+                {home_team} <span className="text-ember-100 font-light text-xl normal-case">vs</span> {away_team}
               </h1>
-              <p className="text-blue-200 text-sm mt-1">{date}</p>
+              <p className="text-ember-100 text-sm mt-1">{date}</p>
             </div>
 
             {/* KPI row */}
@@ -393,11 +407,11 @@ export default function PlayerPerformanceReport({ session, onClose }) {
 
               {/* Stats cards */}
               <div className="grid grid-cols-3 gap-3">
-                <div className="bg-blue-50 rounded-2xl p-4 border border-blue-100">
-                  <p className="text-blue-400 text-xs font-bold uppercase tracking-wide mb-2">Skott</p>
+                <div className="bg-ember-50 rounded-2xl p-4 border border-ember-100">
+                  <p className="text-ember-400 text-xs font-bold uppercase tracking-wide mb-2">Skott</p>
                   <p className="text-gray-900 font-black text-2xl">{stats.shots}</p>
                   <p className="text-gray-500 text-xs mt-1">{stats.shotsOnGoal} på mål</p>
-                  <p className="text-blue-600 text-xs font-bold mt-0.5">{shotAcc}% träff</p>
+                  <p className="text-ember-600 text-xs font-bold mt-0.5">{shotAcc}% träff</p>
                 </div>
                 <div className="bg-green-50 rounded-2xl p-4 border border-green-100">
                   <p className="text-green-400 text-xs font-bold uppercase tracking-wide mb-2">Passningar</p>
@@ -477,12 +491,12 @@ export default function PlayerPerformanceReport({ session, onClose }) {
                   <p className="text-gray-400 font-bold text-xs mb-3 tracking-widest uppercase">Fokusområden</p>
                   <div className="flex flex-col gap-3">
                     {focus.map((f, i) => (
-                      <div key={i} className="p-4 rounded-2xl" style={{ background: 'linear-gradient(145deg,#eff6ff,#e0f2fe)', border: '1px solid #bfdbfe' }}>
+                      <div key={i} className="p-4 rounded-2xl text-white" style={{ background: 'linear-gradient(145deg,#7a240f,#c2340c)' }}>
                         <div className="flex items-center gap-2 mb-2">
-                          <div className="w-6 h-6 rounded-full bg-blue-600 text-white text-xs font-black flex items-center justify-center shrink-0">{i + 1}</div>
-                          <p className="text-blue-900 font-bold text-sm">{f.title}</p>
+                          <div className="w-6 h-6 rounded-full bg-white text-ember-700 text-xs font-black flex items-center justify-center shrink-0">{i + 1}</div>
+                          <p className="text-white font-bold text-sm">{f.title}</p>
                         </div>
-                        <p className="text-blue-700 text-xs leading-relaxed pl-8">{f.text}</p>
+                        <p className="text-ember-100 text-xs leading-relaxed pl-8">{f.text}</p>
                       </div>
                     ))}
                   </div>
@@ -491,8 +505,8 @@ export default function PlayerPerformanceReport({ session, onClose }) {
 
               {/* Sammanfattning */}
               {summary && (
-                <div className="rounded-2xl p-5 text-white" style={{ background: 'linear-gradient(135deg,#1e3a8a,#1a56db)' }}>
-                  <p className="text-blue-200 font-bold text-xs mb-2 tracking-widest uppercase">Sammanfattning</p>
+                <div className="rounded-2xl p-5 text-white" style={{ background: 'linear-gradient(135deg,#7a240f,#c2340c)' }}>
+                  <p className="text-ember-100 font-bold text-xs mb-2 tracking-widest uppercase">Sammanfattning</p>
                   <p className="text-white text-sm leading-relaxed">{summary}</p>
                 </div>
               )}
@@ -500,7 +514,7 @@ export default function PlayerPerformanceReport({ session, onClose }) {
               {/* PDF button */}
               <button
                 onClick={() => window.print()}
-                className="w-full py-4 bg-blue-600 text-white rounded-2xl font-black text-base active:scale-95 transition print-hidden"
+                className="w-full py-4 bg-ember-600 text-white rounded-2xl font-black text-base active:scale-95 transition print-hidden"
               >
                 Spara som PDF (A4)
               </button>

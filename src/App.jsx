@@ -17,17 +17,23 @@ export default function App() {
   const [activeSession, setActiveSession] = useState(null);
   const [summarySession, setSummarySession] = useState(null);
   const [profileDismissed, setProfileDismissed] = useState(false);
+  const [guestMode, setGuestMode] = useState(false);
 
   if (loading || profileLoading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="min-h-screen bg-neutral-950 flex items-center justify-center">
         <div className="text-4xl">🏒</div>
       </div>
     );
   }
 
-  if (!user) {
-    return <Auth onSignIn={signIn} onSignUp={signUp} />;
+  if (!user && !guestMode) {
+    return <Auth onSignIn={signIn} onSignUp={signUp} onGuest={() => setGuestMode(true)} />;
+  }
+
+  async function handleSignOut() {
+    await signOut();
+    setGuestMode(false);
   }
 
   // Show profile setup after first login if no profile and not dismissed
@@ -35,6 +41,7 @@ export default function App() {
     return (
       <div className="max-w-md mx-auto">
         <ProfileSetup
+          profile={profile}
           onSave={async (data) => { await saveProfile(data); }}
           onSkip={() => setProfileDismissed(true)}
         />
@@ -65,10 +72,11 @@ export default function App() {
           loadingCloud={loadingCloud}
           user={user}
           profile={profile}
+          guestMode={guestMode}
           onSelect={handleSelectSession}
           onDelete={deleteSession}
           onNewMatch={() => setScreen('setup')}
-          onSignOut={signOut}
+          onSignOut={handleSignOut}
           onEditProfile={() => setProfileDismissed(false)}
         />
       )}

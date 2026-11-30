@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-export default function Auth({ onSignIn, onSignUp }) {
+export default function Auth({ onSignIn, onSignUp, onGuest }) {
   const [mode, setMode] = useState('login') // login | signup
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -26,24 +26,24 @@ export default function Auth({ onSignIn, onSignUp }) {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col justify-center p-6">
+    <div className="min-h-screen bg-neutral-950 flex flex-col justify-center p-6">
       <div className="mb-10 text-center">
-        <h1 className="text-4xl font-black text-gray-900">🏒</h1>
-        <h2 className="text-2xl font-black text-gray-900 mt-2">Hockey Tracker</h2>
-        <p className="text-gray-500 text-sm mt-1">Spåra matcher live, synkat med videon</p>
+        <h1 className="text-4xl font-black">🏒</h1>
+        <h2 className="font-display uppercase tracking-wide text-3xl font-bold text-neutral-50 mt-2">Hockey Tracker</h2>
+        <p className="text-neutral-400 text-sm mt-1">Spåra matcher live, synkat med videon</p>
       </div>
 
-      <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm">
-        <div className="flex mb-6 bg-gray-100 rounded-xl p-1">
+      <div className="bg-neutral-900 rounded-2xl p-6 border border-neutral-800 shadow-sm">
+        <div className="flex mb-6 bg-neutral-800 rounded-xl p-1">
           <button
             onClick={() => { setMode('login'); setError(''); setSuccess('') }}
-            className={`flex-1 py-2 rounded-lg text-sm font-bold transition ${mode === 'login' ? 'bg-blue-600 text-white' : 'text-gray-500'}`}
+            className={`flex-1 py-2 rounded-lg text-sm font-bold transition ${mode === 'login' ? 'bg-ember-600 text-white' : 'text-neutral-400'}`}
           >
             Logga in
           </button>
           <button
             onClick={() => { setMode('signup'); setError(''); setSuccess('') }}
-            className={`flex-1 py-2 rounded-lg text-sm font-bold transition ${mode === 'signup' ? 'bg-blue-600 text-white' : 'text-gray-500'}`}
+            className={`flex-1 py-2 rounded-lg text-sm font-bold transition ${mode === 'signup' ? 'bg-ember-600 text-white' : 'text-neutral-400'}`}
           >
             Skapa konto
           </button>
@@ -51,18 +51,18 @@ export default function Auth({ onSignIn, onSignUp }) {
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div>
-            <label className="text-gray-500 text-xs font-semibold block mb-1">E-post</label>
+            <label className="text-neutral-400 text-xs font-semibold block mb-1">E-post</label>
             <input
               type="email"
               value={email}
               onChange={e => setEmail(e.target.value)}
               required
               placeholder="din@email.se"
-              className="w-full bg-white text-gray-900 rounded-xl p-4 border border-gray-200 focus:border-blue-500 outline-none text-base"
+              className="w-full bg-neutral-950 text-neutral-50 rounded-xl p-4 border border-neutral-800 focus:border-ember-500 outline-none text-base placeholder-neutral-600"
             />
           </div>
           <div>
-            <label className="text-gray-500 text-xs font-semibold block mb-1">Lösenord</label>
+            <label className="text-neutral-400 text-xs font-semibold block mb-1">Lösenord</label>
             <input
               type="password"
               value={password}
@@ -70,17 +70,17 @@ export default function Auth({ onSignIn, onSignUp }) {
               required
               placeholder="••••••••"
               minLength={6}
-              className="w-full bg-white text-gray-900 rounded-xl p-4 border border-gray-200 focus:border-blue-500 outline-none text-base"
+              className="w-full bg-neutral-950 text-neutral-50 rounded-xl p-4 border border-neutral-800 focus:border-ember-500 outline-none text-base placeholder-neutral-600"
             />
           </div>
 
           {error && (
-            <div className="bg-red-50 border border-red-200 text-red-600 text-sm rounded-xl px-4 py-3">
+            <div className="bg-red-500/10 border border-red-800 text-red-400 text-sm rounded-xl px-4 py-3">
               {error}
             </div>
           )}
           {success && (
-            <div className="bg-green-50 border border-green-200 text-green-600 text-sm rounded-xl px-4 py-3">
+            <div className="bg-emerald-500/10 border border-emerald-800 text-emerald-400 text-sm rounded-xl px-4 py-3">
               {success}
             </div>
           )}
@@ -88,12 +88,21 @@ export default function Auth({ onSignIn, onSignUp }) {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-4 bg-blue-600 text-white font-black text-lg rounded-2xl active:scale-95 transition disabled:opacity-50 mt-2"
+            className="w-full py-4 bg-ember-600 text-white font-black text-lg rounded-2xl active:scale-95 transition disabled:opacity-50 mt-2"
           >
             {loading ? '...' : mode === 'login' ? 'Logga in' : 'Skapa konto'}
           </button>
         </form>
       </div>
+
+      {onGuest && (
+        <button
+          onClick={onGuest}
+          className="w-full py-3 text-neutral-500 text-sm font-semibold mt-6"
+        >
+          Testa appen som gäst (sparas bara på denna enhet)
+        </button>
+      )}
     </div>
   )
 }
